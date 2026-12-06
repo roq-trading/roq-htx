@@ -181,12 +181,12 @@ void OrderEntry::operator()(Trace<server::oms::Batch> const &) {
 }
 
 void OrderEntry::operator()(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
+    Trace<server::oms::Create> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
   place_order(event, order, ref_data, request_id);
 }
 
 void OrderEntry::operator()(
-    Trace<ModifyOrder> const &,
+    Trace<server::oms::Modify> const &,
     server::oms::Order const &,
     server::oms::RefData const &,
     [[maybe_unused]] std::string_view const &request_id,
@@ -195,7 +195,7 @@ void OrderEntry::operator()(
 }
 
 void OrderEntry::operator()(
-    Trace<CancelOrder> const &event,
+    Trace<server::oms::Cancel> const &event,
     server::oms::Order const &order,
     server::oms::RefData const &ref_data,
     std::string_view const &request_id,
@@ -498,7 +498,7 @@ void OrderEntry::get_order_ack(Trace<web::rest::Response> const &event, [[maybe_
 // place-order
 
 void OrderEntry::place_order(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
+    Trace<server::oms::Create> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
   profile_.place_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
@@ -583,7 +583,7 @@ void OrderEntry::operator()(Trace<protocol::json::PlaceOrderAck> const &event, u
 // cancel-order
 
 void OrderEntry::cancel_order(
-    Trace<CancelOrder> const &event,
+    Trace<server::oms::Cancel> const &event,
     server::oms::Order const &order,
     server::oms::RefData const &ref_data,
     std::string_view const &request_id,
