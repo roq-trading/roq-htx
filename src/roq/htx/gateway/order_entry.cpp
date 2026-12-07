@@ -180,31 +180,20 @@ void OrderEntry::operator()(Trace<server::oms::Batch> const &) {
   throw server::oms::NotSupported{"not supported"sv};
 }
 
-void OrderEntry::operator()(
-    Trace<server::oms::Create> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
-  place_order(event, order, ref_data, request_id);
+void OrderEntry::operator()(Trace<server::oms::Create> const &event) {
+  place_order(event);
 }
 
-void OrderEntry::operator()(
-    Trace<server::oms::Modify> const &,
-    server::oms::Order const &,
-    server::oms::RefData const &,
-    [[maybe_unused]] std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+void OrderEntry::operator()(Trace<server::oms::Modify> const &) {
   throw server::oms::NotSupported{"not supported"sv};
 }
 
-void OrderEntry::operator()(
-    Trace<server::oms::Cancel> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    std::string_view const &previous_request_id) {
-  cancel_order(event, order, ref_data, request_id, previous_request_id);
+void OrderEntry::operator()(Trace<server::oms::Cancel> const &event) {
+  cancel_order(event);
 }
 
-void OrderEntry::operator()(Trace<CancelAllOrders> const &event, std::string_view const &request_id) {
-  cancel_all_orders(event, request_id);
+void OrderEntry::operator()(Trace<server::oms::CancelAll> const &event) {
+  cancel_all_orders(event);
 }
 
 // web::rest::Client::Handler
@@ -497,13 +486,13 @@ void OrderEntry::get_order_ack(Trace<web::rest::Response> const &event, [[maybe_
 
 // place-order
 
-void OrderEntry::place_order(
-    Trace<server::oms::Create> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
+void OrderEntry::place_order(Trace<server::oms::Create> const &event) {
   profile_.place_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, create_order] = event;
+    auto &[trace_info, create] = event;
+    auto &[order, ref_data, create_order, request_id] = create;
     auto method = web::http::Method::POST;
     auto path = shared_.api.order_management.place_order;
     auto query = account_.create_query(trace_info, method, path);
@@ -582,17 +571,13 @@ void OrderEntry::operator()(Trace<protocol::json::PlaceOrderAck> const &event, u
 
 // cancel-order
 
-void OrderEntry::cancel_order(
-    Trace<server::oms::Cancel> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    std::string_view const &previous_request_id) {
+void OrderEntry::cancel_order(Trace<server::oms::Cancel> const &event) {
   profile_.cancel_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, cancel_order] = event;
+    auto &[trace_info, cancel] = event;
+    auto &[order, ref_data, cancel_order, request_id, previous_request_id] = cancel;
     auto helper = [&](auto &path, auto &body) {
       auto method = web::http::Method::POST;
       auto query = account_.create_query(trace_info, method, path);
@@ -681,12 +666,13 @@ void OrderEntry::operator()(Trace<protocol::json::CancelOrderAck> const &event, 
 
 // cancel-all-orders
 
-void OrderEntry::cancel_all_orders(Trace<CancelAllOrders> const &event, std::string_view const &request_id) {
+void OrderEntry::cancel_all_orders(Trace<server::oms::CancelAll> const &event) {
   profile_.cancel_all_orders([&]() {
     if (!ready()) [[unlikely]] {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, cancel_all_orders] = event;
+    auto &[trace_info, cancel_all] = event;
+    auto &[cancel_all_orders, request_id] = cancel_all;
     auto method = web::http::Method::GET;
     auto path = shared_.api.order_management.cancel_all_orders;
     auto query = account_.create_query(trace_info, method, path);
